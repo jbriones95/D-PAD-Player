@@ -19,16 +19,42 @@ class LibraryFragment : Fragment() {
 
     private val viewModel: MusicViewModel by activityViewModels()
 
-    private lateinit var viewPager: androidx.viewpager2.widget.ViewPager2
-    private lateinit var tabLayout: com.google.android.material.tabs.TabLayout
-    private lateinit var btnBack: MaterialButton
-    private lateinit var btnSearch: MaterialButton
-    private lateinit var btnTabs: MaterialButton
-    private lateinit var miniPlayer: MiniPlayerBinder
+    // Views live in a nullable holder so onDestroyView can release them while
+    // this fragment sits on the back stack.
+    private class Views(
+        val viewPager: androidx.viewpager2.widget.ViewPager2,
+        val tabLayout: com.google.android.material.tabs.TabLayout,
+        val btnBack: MaterialButton,
+        val btnSearch: MaterialButton,
+        val btnTabs: MaterialButton,
+    )
+
+    private var views: Views? = null
+
+    private val viewPager get() = views!!.viewPager
+    private val tabLayout get() = views!!.tabLayout
+    private val btnBack get() = views!!.btnBack
+    private val btnSearch get() = views!!.btnSearch
+    private val btnTabs get() = views!!.btnTabs
+
     private var restoringInitialTab = false
     private var requestedInitialTab = 0
 
     private val tabTitles by lazy { resources.getStringArray(R.array.library_tab_titles) }
+
+    private val pageChangeCallback = object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+        override fun onPageSelected(position: Int) {
+            super.onPageSelected(position)
+            if (restoringInitialTab && position != requestedInitialTab) {
+                Log.d("DPAD_FOCUS", "Ignoring unexpected onPageSelected position=$position while restoring tab=$requestedInitialTab")
+                return
+            }
+            Log.d("DPAD_FOCUS", "ViewPager onPageSelected: position=$position (old activeTabPosition=${viewModel.activeLibraryTab})")
+            viewModel.activeLibraryTab = position
+            updateTitle()
+            requestFocusForTab(position)
+        }
+    }
 
     companion object {
         private const val ARG_TAB = "tab"
@@ -44,13 +70,13 @@ class LibraryFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        viewPager       = view.findViewById(R.id.view_pager)
-        tabLayout       = view.findViewById(R.id.tab_layout)
-        btnBack         = view.findViewById(R.id.btn_back)
-        btnSearch       = view.findViewById(R.id.btn_search)
-        btnTabs         = view.findViewById(R.id.btn_tabs)
-        miniPlayer      = MiniPlayerBinder(view.findViewById(R.id.mini_player), requireActivity() as MainActivity)
-            .attach(R.id.view_pager) { requestFocusForCurrentTab() }
+        views = Views(
+            viewPager = view.findViewById(R.id.view_pager),
+            tabLayout = view.findViewById(R.id.tab_layout),
+            btnBack   = view.findViewById(R.id.btn_back),
+            btnSearch = view.findViewById(R.id.btn_search),
+            btnTabs   = view.findViewById(R.id.btn_tabs),
+        )
 
         // Setup ViewPager2 with tabs
         viewPager.adapter = LibraryPagerAdapter(this)
@@ -68,21 +94,12 @@ class LibraryFragment : Fragment() {
 
         prefs.registerOnSharedPreferenceChangeListener(prefChangeListener)
 
-        // ViewPager must not steal focus directly, but it acts as a group
-        viewPager.isFocusable = true
+        // The pager itself must never be a focus stop (it has no visual focus
+        // state); it only groups its children.
+        viewPager.isFocusable = false
+        viewPager.isFocusableInTouchMode = false
         viewPager.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-        viewPager.registerOnPageChangeCallback(object: androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                super.onPageSelected(position)
-                if (restoringInitialTab && position != requestedInitialTab) {
-                    Log.d("DPAD_FOCUS", "Ignoring unexpected onPageSelected position=$position while restoring tab=$requestedInitialTab")
-                    return
-                }
-                Log.d("DPAD_FOCUS", "ViewPager onPageSelected: position=$position (old activeTabPosition=${viewModel.activeLibraryTab})")
-                viewModel.activeLibraryTab = position
-                requestFocusForTab(position)
-            }
-        })
+        viewPager.registerOnPageChangeCallback(pageChangeCallback)
 
         // Restore tab position from memory or arguments
         requestedInitialTab = if (viewModel.activeLibraryTab >= 0) viewModel.activeLibraryTab else (arguments?.getInt(ARG_TAB, 0) ?: 0)
@@ -95,6 +112,7 @@ class LibraryFragment : Fragment() {
                 viewPager.setCurrentItem(requestedInitialTab, false)
             }
             restoringInitialTab = false
+            updateTitle()
             requestFocusForTab(viewPager.currentItem)
         }
 
@@ -124,6 +142,8 @@ class LibraryFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        // Don't steal focus if the user left it on a toolbar button or tab.
+        if (view?.findFocus() != null) return
         Log.d("DPAD_FOCUS", "LibraryFragment.onResume — re-requesting focus into active tab")
         viewPager.post {
             requestFocusForCurrentTab()
@@ -131,11 +151,14 @@ class LibraryFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
         try {
             PreferenceManager.getDefaultSharedPreferences(requireContext())
                 .unregisterOnSharedPreferenceChangeListener(prefChangeListener)
         } catch (_: Exception) { }
+        viewPager.unregisterOnPageChangeCallback(pageChangeCallback)
+        viewPager.adapter = null
+        views = null
+        super.onDestroyView()
     }
 
     private val prefChangeListener =
@@ -168,7 +191,7 @@ class LibraryFragment : Fragment() {
     }
 
     fun selectTab(index: Int) {
-        if (::viewPager.isInitialized) {
+        if (views != null) {
             viewModel.activeLibraryTab = index
             viewPager.setCurrentItem(index, true)
         }
@@ -206,14 +229,29 @@ class LibraryFragment : Fragment() {
         Log.d("DPAD_FOCUS", "requestFocusForTab position=$position tag=$tag fragment=$f")
         if (f is TabWithRecycler) {
             f.requestInitialFocus()
-            return
-        }
-        for (frag in childFragmentManager.fragments) {
-            if (frag is TabWithRecycler && frag.isResumed) {
-                frag.requestInitialFocus()
-                break
+        } else {
+            // The page isn't created yet. Wait for it instead of focusing
+            // whichever other tab happens to be resumed (off-screen).
+            viewPager.post {
+                (childFragmentManager.findFragmentByTag(tag) as? TabWithRecycler)?.requestInitialFocus()
             }
         }
+        // An empty tab may have nothing focusable; never leave the user
+        // without a focused control.
+        viewPager.post {
+            if (view?.findFocus() != null) return@post
+            val strip = tabLayout.getChildAt(0) as? ViewGroup ?: return@post
+            strip.getChildAt(position)?.requestFocus()
+        }
+    }
+
+    /** Toolbar title is the active tab, so the header always says where you are. */
+    private fun updateTitle() {
+        val position = viewModel.activeLibraryTab.takeIf { it in tabTitles.indices } ?: viewPager.currentItem
+        val base = tabTitles.getOrNull(position) ?: getString(R.string.home_title)
+        val query = viewModel.searchQuery.value.orEmpty()
+        val suffix = if (query.isBlank()) "" else " (${query.trim()})"
+        view?.findViewById<TextView>(R.id.tv_app_title)?.text = base + suffix
     }
 
     private fun requestFocusForCurrentTab() {
@@ -226,16 +264,7 @@ class LibraryFragment : Fragment() {
     }
 
     private fun observeViewModel() {
-        viewModel.currentIndex.observe(viewLifecycleOwner) { _ -> refreshMiniPlayer() }
-        viewModel.isPlaying.observe(viewLifecycleOwner)   { playing ->
-            miniPlayer.setPlaying(playing)
-            refreshMiniPlayer()
-        }
-        viewModel.position.observe(viewLifecycleOwner)    { pos -> miniPlayer.setPosition(pos) }
-        viewModel.searchQuery.observe(viewLifecycleOwner) { query ->
-            val suffix = if (query.isBlank()) "" else " (${query.trim()})"
-            view?.findViewById<TextView>(R.id.tv_app_title)?.text = getString(R.string.home_title) + suffix
-        }
+        viewModel.searchQuery.observe(viewLifecycleOwner) { updateTitle() }
     }
 
     private fun openSearchDialog() {
@@ -258,12 +287,4 @@ class LibraryFragment : Fragment() {
             .show()
     }
 
-    private fun refreshMiniPlayer() {
-        val activity = activity as? MainActivity ?: return
-        miniPlayer.bind(
-            track = activity.currentTrack(),
-            isPlaying = viewModel.isPlaying.value == true,
-            positionMs = viewModel.position.value ?: 0L
-        )
-    }
 }

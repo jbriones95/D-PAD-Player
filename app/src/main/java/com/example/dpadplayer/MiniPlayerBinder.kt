@@ -81,7 +81,8 @@ class MiniPlayerBinder(
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                        v.performClick()
+                        // Swallow key-repeat so holding the key doesn't toggle repeatedly.
+                        if (event.repeatCount == 0) v.performClick()
                         true
                     }
                     else -> false

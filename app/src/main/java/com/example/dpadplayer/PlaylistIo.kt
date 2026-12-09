@@ -79,8 +79,7 @@ object PlaylistIo {
             context.contentResolver.openOutputStream(uri)?.use { out ->
                 out.write(content.toByteArray())
                 out.flush()
-            }
-            true
+            } != null
         } catch (_: Exception) {
             false
         }

@@ -2,9 +2,9 @@
 <!--
   Shared compact mini-player bar.
 
-  Included by fragment_home.xml and fragment_library.xml. The `nextFocusUp`
-  target differs per host (recycler_menu vs view_pager), so MiniPlayerBinder
-  wires that link at runtime instead of hard-coding it here.
+  Included once by activity_main.xml so every screen (including detail
+  screens) keeps playback controls. MiniPlayerBinder wires the focus links at
+  runtime.
 
   Bind with MiniPlayerBinder.attach(root, focusUpTargetId).
 -->
@@ -18,7 +18,8 @@
     android:elevation="6dp"
     android:focusable="false"
     android:focusableInTouchMode="false"
-    android:clickable="false">
+    android:clickable="false"
+    android:visibility="gone">
 
     <ImageView
         android:id="@+id/mini_art"
@@ -116,7 +117,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:layout_marginEnd="8dp"
-        app:indicatorColor="?attr/colorPrimary"
+        app:indicatorColor="?attr/colorAccentContent"
         app:trackColor="?attr/colorSurfaceVariant"
         app:trackThickness="3dp"
         app:layout_constraintBottom_toBottomOf="parent"

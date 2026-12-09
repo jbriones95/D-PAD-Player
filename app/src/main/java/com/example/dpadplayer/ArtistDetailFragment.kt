@@ -142,15 +142,16 @@ class ArtistDetailFragment : Fragment() {
             }
 
             if (!focusRequested) {
-                focusRequested = true
-                val targetRv = if (artist.albums.isNotEmpty()) recyclerAlbums else recyclerSongs
-                targetRv.post {
-                    val first = targetRv.layoutManager?.findViewByPosition(0) ?: targetRv.getChildAt(0)
-                    (first?.findViewById<View?>(R.id.clickable_item) ?: first)?.requestFocus()
+                if (artist.albums.isEmpty() && artist.songs.isEmpty()) {
+                    if (view.findFocus() == null) btnBack.requestFocus()
+                } else {
+                    focusRequested = true
+                    val targetRv = if (artist.albums.isNotEmpty()) recyclerAlbums else recyclerSongs
+                    targetRv.focusItemAt(0)
                 }
             }
         }
 
-        viewModel.currentIndex.observe(viewLifecycleOwner) { songAdapter.setSelectedIndex(it) }
+        viewModel.currentTrackId.observe(viewLifecycleOwner) { songAdapter.setSelectedTrackId(it) }
     }
 }

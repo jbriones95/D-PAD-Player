@@ -73,18 +73,19 @@ class PlaylistDetailFragment : Fragment() {
                 (activity as? MainActivity)?.showTrackMenu(anchor, track)
             }
         )
-        var playlistTracks: List<Track> = emptyList()
         fun updatePlayingTrack() {
-            val currentTrackId = (activity as? MainActivity)?.currentTrack()?.id
-            adapter.setSelectedIndex(
-                if (currentTrackId == null) -1 else playlistTracks.indexOfFirst { it.id == currentTrackId }
-            )
+            adapter.setSelectedTrackId(viewModel.currentTrackId.value ?: -1L)
         }
         adapter.menuClickListener = { anchor, track, _ ->
             val popup = android.widget.PopupMenu(requireContext(), anchor)
-            popup.menu.add(0, 1, 0, "Remove from playlist")
+            popup.menu.add(0, 1, 0, getString(R.string.menu_remove_from_playlist))
             popup.setOnMenuItemClickListener { item ->
-                if (item.itemId == 1) viewModel.removeSongFromPlaylist(playlistId, track.id)
+                if (item.itemId == 1) {
+                    viewModel.removeSongFromPlaylist(playlistId, track.id)
+                    (activity as? MainActivity)?.showMessage(
+                        getString(R.string.msg_removed_from_playlist, track.title)
+                    )
+                }
                 true
             }
             popup.show()
@@ -92,19 +93,15 @@ class PlaylistDetailFragment : Fragment() {
         recycler.adapter = adapter
         recycler.layoutManager = FocusLinearLayoutManager(requireContext())
 
-        var focusRequested = false
-
         // Observe playlists for name updates
         viewModel.playlists.observe(viewLifecycleOwner) { list ->
             val pl = list.find { it.id == playlistId }
             tvTitle.text = pl?.name ?: "Playlist"
         }
-        viewModel.currentIndex.observe(viewLifecycleOwner) { updatePlayingTrack() }
-        viewModel.queue.observe(viewLifecycleOwner) { updatePlayingTrack() }
+        viewModel.currentTrackId.observe(viewLifecycleOwner) { updatePlayingTrack() }
 
         // Observe playlist songs
         viewModel.observePlaylistTracks(playlistId).observe(viewLifecycleOwner) { tracks ->
-            playlistTracks = tracks
             adapter.updateTracks(tracks)
             updatePlayingTrack()
             bindListState(
@@ -119,15 +116,18 @@ class PlaylistDetailFragment : Fragment() {
                 actionLabel = getString(R.string.menu_import_m3u),
                 onAction = { launchM3uPicker() }
             )
-            if (!focusRequested) {
-                focusRequested = true
-                recycler.post {
-                    if (tracks.isEmpty()) {
+            // Recover focus whenever it was lost (e.g. the import button
+            // disappeared because the first song arrived), not just once.
+            if (view.findFocus() == null) {
+                if (tracks.isEmpty()) {
+                    recycler.post {
                         val importAction = view.findViewById<View>(R.id.state_action)
-                        if (importAction.visibility == View.VISIBLE && importAction.requestFocus()) return@post
+                        if (importAction.visibility != View.VISIBLE || !importAction.requestFocus()) {
+                            btnBack.requestFocus()
+                        }
                     }
-                    val first = recycler.layoutManager?.findViewByPosition(0) ?: recycler.getChildAt(0)
-                    (first?.findViewById<View?>(R.id.clickable_item) ?: first)?.requestFocus()
+                } else {
+                    recycler.focusItemAt(0)
                 }
             }
         }

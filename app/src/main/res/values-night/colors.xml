@@ -105,4 +105,16 @@
     <color name="retro_onSurfaceVariant">#00B248</color>
     <color name="retro_secondary">#00B248</color>
     <color name="retro_secondaryVariant">#004D20</color>
+
+    <!-- Accent content colours, tuned for the dark surfaces above. -->
+    <color name="deep_purple_accentContent">#D3BCFD</color>
+    <color name="purple_accentContent">#EBB5ED</color>
+    <color name="blue_accentContent">#8AB4F8</color>
+    <color name="teal_accentContent">#82D5C7</color>
+    <color name="green_accentContent">#A2D399</color>
+    <color name="red_accentContent">#FFB4A9</color>
+    <color name="orange_accentContent">#FFB77B</color>
+    <color name="yellow_accentContent">#F0BE6D</color>
+    <color name="grey_accentContent">#C7C6C6</color>
+    <color name="retro_accentContent">#00E676</color>
 </resources>

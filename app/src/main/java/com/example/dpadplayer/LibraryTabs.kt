@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.adapter.FragmentStateAdapter
+import com.example.dpadplayer.playback.Track
 import java.io.File
 
 
@@ -83,12 +84,16 @@ class SongsTabFragment : Fragment(), TabWithRecycler {
                         rescanAction.requestFocus()
                     }
                 }
+            } else if (!isLoading && filtered.isNotEmpty() && view.findFocus() == null) {
+                // Focus was dropped (e.g. the rescan button vanished when the
+                // scan started or the list arrived): put it back on the list.
+                recycler.focusItemAt(0)
             }
         }
         viewModel.tracks.observe(viewLifecycleOwner) { refreshTracks() }
         viewModel.searchQuery.observe(viewLifecycleOwner) { refreshTracks() }
         viewModel.isScanning.observe(viewLifecycleOwner) { refreshTracks() }
-        viewModel.currentIndex.observe(viewLifecycleOwner) { adapter.setSelectedIndex(it) }
+        viewModel.currentTrackId.observe(viewLifecycleOwner) { adapter.setSelectedTrackId(it) }
     }
 
     private fun showTrackMenu(anchor: View, track: com.example.dpadplayer.playback.Track) {
@@ -108,12 +113,7 @@ class SongsTabFragment : Fragment(), TabWithRecycler {
 
             // Otherwise focus the selected track or the first visible child.
             val preferred = lastFocusedPos.takeIf { it >= 0 } ?: (viewModel.currentIndex.value ?: 0)
-            val lm = recycler.layoutManager
-            var target: View? = null
-            try { target = lm?.findViewByPosition(preferred) } catch (_: Exception) { }
-            if (target == null && recycler.childCount > 0) target = recycler.getChildAt(0)
-            val clickable = target?.findViewById<View?>(R.id.clickable_item) ?: target
-            Log.d("DPAD_FOCUS", "SongsTab.requestInitialFocus preferred=$preferred target=${clickable?.id} success=${clickable?.requestFocus()}")
+            recycler.focusItemAt(preferred)
         }
     }
 }
@@ -406,13 +406,15 @@ class RecentlyPlayedTabFragment : Fragment(), TabWithRecycler {
         recyclerRef = recycler
         lastFocusedPos = viewModel.getLibraryTabFocusPosition(6)
 
+        var visibleTracks: List<Track> = emptyList()
         val adapter = TrackAdapter(
             items = emptyList(),
             onTrackClick = { index ->
-                val tracks = viewModel.recentlyPlayed.value ?: emptyList()
-                if (tracks.isNotEmpty()) {
-                    (activity as? MainActivity)?.playTracks(tracks, index)
-                }
+                // Play from the full list so a search filter doesn't truncate the queue.
+                val full = viewModel.recentlyPlayed.value ?: emptyList()
+                val track = visibleTracks.getOrNull(index)
+                val start = if (track == null) -1 else full.indexOfFirst { it.id == track.id }
+                if (start >= 0) (activity as? MainActivity)?.playTracks(full, start)
             }
         )
         adapter.menuClickListener = { anchor, track, _ ->
@@ -427,11 +429,14 @@ class RecentlyPlayedTabFragment : Fragment(), TabWithRecycler {
         recycler.layoutManager = lm
 
         fun refreshRecent() {
-            val items = viewModel.recentlyPlayed.value ?: emptyList()
-            adapter.updateTracks(items)
+            visibleTracks = MusicViewModel.filterTracks(
+                viewModel.recentlyPlayed.value ?: emptyList(),
+                viewModel.searchQuery.value.orEmpty()
+            )
+            adapter.updateTracks(visibleTracks)
             bindListState(
                 root = view,
-                itemCount = items.size,
+                itemCount = visibleTracks.size,
                 isLoading = viewModel.isScanning.value == true,
                 isSearching = !viewModel.searchQuery.value.isNullOrBlank(),
                 query = viewModel.searchQuery.value.orEmpty(),
@@ -441,6 +446,7 @@ class RecentlyPlayedTabFragment : Fragment(), TabWithRecycler {
             )
         }
         viewModel.recentlyPlayed.observe(viewLifecycleOwner) { refreshRecent() }
+        viewModel.searchQuery.observe(viewLifecycleOwner) { refreshRecent() }
         viewModel.isScanning.observe(viewLifecycleOwner) { refreshRecent() }
     }
 
@@ -470,13 +476,15 @@ class MostPlayedTabFragment : Fragment(), TabWithRecycler {
         recyclerRef = recycler
         lastFocusedPos = viewModel.getLibraryTabFocusPosition(7)
 
+        var visibleTracks: List<Track> = emptyList()
         val adapter = TrackAdapter(
             items = emptyList(),
             onTrackClick = { index ->
-                val tracks = viewModel.mostPlayed.value ?: emptyList()
-                if (tracks.isNotEmpty()) {
-                    (activity as? MainActivity)?.playTracks(tracks, index)
-                }
+                // Play from the full list so a search filter doesn't truncate the queue.
+                val full = viewModel.mostPlayed.value ?: emptyList()
+                val track = visibleTracks.getOrNull(index)
+                val start = if (track == null) -1 else full.indexOfFirst { it.id == track.id }
+                if (start >= 0) (activity as? MainActivity)?.playTracks(full, start)
             }
         )
         adapter.menuClickListener = { anchor, track, _ ->
@@ -491,11 +499,14 @@ class MostPlayedTabFragment : Fragment(), TabWithRecycler {
         recycler.layoutManager = lm
 
         fun refreshTop() {
-            val items = viewModel.mostPlayed.value ?: emptyList()
-            adapter.updateTracks(items)
+            visibleTracks = MusicViewModel.filterTracks(
+                viewModel.mostPlayed.value ?: emptyList(),
+                viewModel.searchQuery.value.orEmpty()
+            )
+            adapter.updateTracks(visibleTracks)
             bindListState(
                 root = view,
-                itemCount = items.size,
+                itemCount = visibleTracks.size,
                 isLoading = viewModel.isScanning.value == true,
                 isSearching = !viewModel.searchQuery.value.isNullOrBlank(),
                 query = viewModel.searchQuery.value.orEmpty(),
@@ -505,6 +516,7 @@ class MostPlayedTabFragment : Fragment(), TabWithRecycler {
             )
         }
         viewModel.mostPlayed.observe(viewLifecycleOwner) { refreshTop() }
+        viewModel.searchQuery.observe(viewLifecycleOwner) { refreshTop() }
         viewModel.isScanning.observe(viewLifecycleOwner) { refreshTop() }
     }
 
@@ -543,7 +555,6 @@ class FoldersTabFragment : Fragment(), TabWithRecycler {
     private val viewModel: MusicViewModel by activityViewModels()
     private var recyclerRef: RecyclerView? = null
     private var lastFocusedPos = 0
-    private val folders = mutableListOf<String>()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.fragment_tab_list, container, false)
@@ -552,7 +563,7 @@ class FoldersTabFragment : Fragment(), TabWithRecycler {
         val recycler = view.findViewById<RecyclerView>(R.id.recycler)
         recyclerRef = recycler
         lastFocusedPos = viewModel.getLibraryTabFocusPosition(5)
-        val adapter = FolderAdapter(folders) { folder ->
+        val adapter = FolderAdapter(emptyList()) { folder ->
             (activity as? MainActivity)?.openFolderDetail(folder)
         }
         recycler.adapter = adapter
@@ -570,9 +581,9 @@ class FoldersTabFragment : Fragment(), TabWithRecycler {
                 .distinct()
                 .sorted()
             val filtered = MusicViewModel.filterFolders(dirs, viewModel.searchQuery.value.orEmpty())
-            folders.clear()
-            folders.addAll(filtered)
-            (recycler.adapter as? FolderAdapter)?.update(folders)
+            // Hand the adapter a fresh list: mutating the one it owns makes
+            // DiffUtil compare the list with itself and dispatch nothing.
+            adapter.update(filtered)
             bindListState(
                 root = view,
                 itemCount = filtered.size,

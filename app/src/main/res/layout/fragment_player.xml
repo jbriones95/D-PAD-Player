@@ -75,37 +75,51 @@
             app:iconPadding="0dp" />
     </LinearLayout>
 
-    <FrameLayout
+    <!-- Art takes the leftover space and stays square, so it is never
+         stretched or cropped on a short screen; controls get their budget
+         first (see values/dimens.xml). -->
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="5"
-        android:layout_marginStart="20dp"
-        android:layout_marginEnd="20dp"
-        android:layout_marginTop="14dp"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/player_art_background"
-        android:clipToOutline="true"
-        android:elevation="6dp">
+        android:layout_weight="1"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="8dp">
 
-        <ImageView
-            android:id="@+id/album_art"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:scaleType="centerCrop"
-            android:src="@drawable/ic_music_note"
-            android:importantForAccessibility="no" />
+        <FrameLayout
+            android:id="@+id/album_art_frame"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            app:layout_constraintDimensionRatio="W,1:1"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:background="@drawable/player_art_background"
+            android:clipToOutline="true"
+            android:elevation="6dp">
 
-    </FrameLayout>
+            <ImageView
+                android:id="@+id/album_art"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                android:src="@drawable/ic_music_note"
+                android:importantForAccessibility="no" />
+
+        </FrameLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
     <LinearLayout
         android:orientation="vertical"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="6"
+        android:layout_height="wrap_content"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
-        android:paddingTop="4dp"
-        android:paddingBottom="10dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="8dp"
         android:gravity="center_vertical">
 
         <TextView
@@ -126,10 +140,10 @@
             android:id="@+id/tv_artist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:text=""
             android:textAppearance="?attr/textAppearanceBodyLarge"
-            android:textColor="?attr/colorPrimary"
+            android:textColor="?attr/colorAccentContent"
             android:singleLine="true"
             android:ellipsize="end"
             android:gravity="center" />
@@ -150,7 +164,7 @@
             android:orientation="horizontal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:gravity="center_vertical">
 
             <TextView
@@ -184,15 +198,15 @@
         <LinearLayout
             android:orientation="horizontal"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:layout_marginTop="12dp"
+            android:layout_height="56dp"
+            android:layout_marginTop="8dp"
             android:gravity="center">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_rewind"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
                 android:minWidth="0dp"
                 android:paddingStart="0dp"
@@ -213,7 +227,7 @@
                 android:id="@+id/btn_prev"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
                 android:minWidth="0dp"
                 android:paddingStart="0dp"
@@ -234,7 +248,7 @@
                 android:id="@+id/btn_play"
                 style="@style/Widget.MaterialComponents.Button.Icon"
                 android:layout_width="0dp"
-                android:layout_height="60dp"
+                android:layout_height="52dp"
                 android:layout_weight="1.2"
                 android:minWidth="0dp"
                 android:paddingStart="0dp"
@@ -255,7 +269,7 @@
                 android:id="@+id/btn_next"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
                 android:minWidth="0dp"
                 android:paddingStart="0dp"
@@ -276,7 +290,7 @@
                 android:id="@+id/btn_forward"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
                 android:minWidth="0dp"
                 android:paddingStart="0dp"
@@ -299,8 +313,8 @@
         <LinearLayout
             android:orientation="horizontal"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="8dp"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
             android:gravity="center">
 
             <com.google.android.material.button.MaterialButton

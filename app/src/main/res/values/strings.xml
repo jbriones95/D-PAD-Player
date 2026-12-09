@@ -15,6 +15,7 @@
     <string name="menu_artists">Artists</string>
     <string name="menu_genres">Genres</string>
     <string name="menu_playlists">Playlists</string>
+    <string name="menu_queue">Queue</string>
     <string name="menu_settings">Settings</string>
 
     <!-- ── Content descriptions ─────────────────────────────────────────── -->
@@ -132,6 +133,13 @@
     <!-- Main activity messages/actions -->
     <string name="msg_playing_next">Playing next: %1$s</string>
     <string name="msg_added_to_queue">Added to queue: %1$s</string>
+    <string name="action_clear_queue">Clear</string>
+    <string name="cd_clear_queue">Clear the queue</string>
+    <string name="menu_remove_from_queue">Remove from queue</string>
+    <string name="msg_removed_from_queue">Removed “%1$s” from queue</string>
+    <string name="msg_queue_cleared">Queue cleared</string>
+    <string name="menu_remove_from_playlist">Remove from playlist</string>
+    <string name="msg_removed_from_playlist">Removed “%1$s” from playlist</string>
     <string name="msg_added_to_playlist">Added to "%1$s"</string>
     <string name="msg_playlist_created">Created "%1$s"</string>
     <string name="msg_rescanning_library">Rescanning library…</string>

@@ -265,7 +265,7 @@ object MediaStoreScanner {
             val audioFile = AudioFileIO.read(readable)
             val artwork = audioFile.tag?.firstArtwork ?: return null
             val bytes = artwork.binaryData ?: return null
-            persistEmbeddedArtwork(context, track.id, bytes)
+            persistEmbeddedArtwork(context, track, bytes)
         } catch (_: Exception) { null }
     }
 
@@ -322,7 +322,7 @@ object MediaStoreScanner {
                     val artwork = tag.firstArtwork
                     if (artwork != null && artwork.binaryData != null) {
                         try {
-                            val art = persistEmbeddedArtwork(context, track.id, artwork.binaryData, track.albumId)
+                            val art = persistEmbeddedArtwork(context, track, artwork.binaryData, track.albumId)
                             if (art != null) albumArtUri = art
                         } catch (_: Exception) { android.util.Log.w("enrichTrack", "artwork persist failed") }
                     }
@@ -407,20 +407,22 @@ object MediaStoreScanner {
             context.contentResolver.openInputStream(track.uri)?.use { input ->
                 val tmpDir = File(context.cacheDir, "temp_enrich")
                 tmpDir.mkdirs()
-                val tmp = File(tmpDir, "${track.id}.mp3")
-                if (!tmp.exists()) {
-                    FileOutputStream(tmp).use { output -> input.copyTo(output) }
-                }
+                // MediaStore _ID is not unique across storage volumes; key by URI.
+                val tmp = File(tmpDir, "${Integer.toHexString(track.uri.toString().hashCode())}.mp3")
+                // Always rewrite: the file behind the URI may have changed.
+                FileOutputStream(tmp).use { output -> input.copyTo(output) }
                 tmp
             }
         } catch (_: Exception) { null }
     }
 
-    private fun persistEmbeddedArtwork(context: Context, trackId: Long, bytes: ByteArray, albumId: Long = 0L): Uri? {
+    private fun persistEmbeddedArtwork(context: Context, track: com.example.dpadplayer.playback.Track, bytes: ByteArray, albumId: Long = 0L): Uri? {
+        val trackId = track.id
         return try {
             val dir = File(context.cacheDir, "album_art")
             if (!dir.exists()) dir.mkdirs()
-            val trackFile = File(dir, "track_$trackId.jpg")
+            // Key by source URI: _ID can collide between storage volumes.
+            val trackFile = File(dir, "track_${Integer.toHexString(track.uri.toString().hashCode())}.jpg")
             trackFile.writeBytes(bytes)
             // Also write album_<albumId>.jpg for quick album-level lookup (if albumId provided)
             var albumFileUri: Uri? = null

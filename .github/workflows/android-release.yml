@@ -51,10 +51,10 @@ jobs:
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.9.6
-          name: D-PAD Player 0.9.6
+          tag_name: v0.9.7
+          name: D-PAD Player 0.9.7
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body: |
-            The playing song is highlighted in its playlist. Empty playlists now open with Import M3U ready, and Create playlist appears only once.
+            Fixed shuffle playback crashes and stuck next/previous controls, corrected the playing-song highlight everywhere, improved D-pad focus, fixed playlist and folder refresh issues, and polished the player for small screens.
           files: app/build/outputs/apk/release/dpadmp3.apk

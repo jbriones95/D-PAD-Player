@@ -94,15 +94,28 @@
     <color name="grey_secondary">#BDBDBD</color>
     <color name="grey_secondaryVariant">#474746</color>
 
-    <!-- Retro -->
+    <!-- Retro (always the dark CRT look, even before night mode is forced) -->
     <color name="retro_primary">#00E676</color>
     <color name="retro_onPrimary">#000000</color>
-    <color name="retro_surface">#FFFFFF</color>
+    <color name="retro_surface">#0A0A0A</color>
     <color name="retro_onSurface">#00E676</color>
-    <color name="retro_surfaceVariant">#F0FFF4</color>
+    <color name="retro_surfaceVariant">#1A1A1A</color>
     <color name="retro_onSurfaceVariant">#00B248</color>
     <color name="retro_secondary">#00B248</color>
     <color name="retro_secondaryVariant">#004D20</color>
+
+    <!-- Accent content colours (text/icons on the surface). colorPrimary stays
+         the fill colour; several of its light-mode values are unreadable as text. -->
+    <color name="deep_purple_accentContent">#5E35B1</color>
+    <color name="purple_accentContent">#7B1FA2</color>
+    <color name="blue_accentContent">#1565C0</color>
+    <color name="teal_accentContent">#00796B</color>
+    <color name="green_accentContent">#2E7D32</color>
+    <color name="red_accentContent">#D32F2F</color>
+    <color name="orange_accentContent">#B45309</color>
+    <color name="yellow_accentContent">#806000</color>
+    <color name="grey_accentContent">#616161</color>
+    <color name="retro_accentContent">#00E676</color>
 
     <!-- Unselected library tab label on the primary toolbar.
          80% of colorOnPrimary keeps the inactive/active contrast readable. -->

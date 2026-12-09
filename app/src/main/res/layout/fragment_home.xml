@@ -60,7 +60,4 @@
         android:focusableInTouchMode="false"
         android:descendantFocusability="afterDescendants" />
 
-    <!-- Mini now-playing bar (shared component) -->
-    <include layout="@layout/view_mini_player" />
-
 </LinearLayout>

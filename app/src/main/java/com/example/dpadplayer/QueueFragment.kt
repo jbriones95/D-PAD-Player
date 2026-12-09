@@ -34,6 +34,13 @@ class QueueFragment : Fragment() {
 
         val activity = activity as? MainActivity
 
+        val btnClear = view.findViewById<MaterialButton>(R.id.btn_clear_queue)
+        btnClear.setOnClickListener { activity?.clearQueue() }
+        applyPlayerControlFocusBackground(btnClear)
+        btnClear.setupDpadItem(onFocusChanged = materialButtonFocusChangeHandler(btnClear)) {
+            activity?.clearQueue()
+        }
+
         val adapter = TrackAdapter(
             items = emptyList(),
             isQueue = true,
@@ -41,7 +48,21 @@ class QueueFragment : Fragment() {
                 activity?.playQueueItem(index)
             },
             onMenuClick = { anchor, track, _ ->
-                activity?.showTrackMenu(anchor, track)
+                android.widget.PopupMenu(requireContext(), anchor).apply {
+                    menu.add(0, 1, 0, getString(R.string.menu_remove_from_queue))
+                    setOnMenuItemClickListener { item ->
+                        if (item.itemId == 1) {
+                            // Resolve the row at click time: the queue may have
+                            // been reordered while the menu was open.
+                            val index = viewModel.queue.value?.indexOfFirst { it.id == track.id } ?: -1
+                            if (index >= 0 && activity?.removeQueueItem(index) == true) {
+                                activity?.showMessage(getString(R.string.msg_removed_from_queue, track.title))
+                            }
+                        }
+                        true
+                    }
+                    show()
+                }
             }
         )
         
@@ -110,6 +131,7 @@ class QueueFragment : Fragment() {
         var focusSeeded = false
         viewModel.queue.observe(viewLifecycleOwner) { q ->
             adapter.updateTracks(q)
+            btnClear.isEnabled = q.isNotEmpty()
             bindListState(
                 root = view,
                 itemCount = q.size,
@@ -120,6 +142,8 @@ class QueueFragment : Fragment() {
                 emptyBody = getString(R.string.empty_body_queue_empty),
                 emptyIcon = R.drawable.ic_queue_music
             )
+            if (q.isEmpty()) focusSeeded = false
+            if (q.isEmpty() && view.findFocus() == null) btnBack.requestFocus()
             if (!focusSeeded && q.isNotEmpty()) {
                 focusSeeded = true
                 val targetIndex = (viewModel.currentIndex.value ?: 0).coerceIn(0, q.lastIndex)
@@ -135,8 +159,8 @@ class QueueFragment : Fragment() {
         }
 
         // Focus the currently playing track highlight
-        viewModel.currentIndex.observe(viewLifecycleOwner) { currentIndex ->
-            adapter.setSelectedIndex(currentIndex)
+        viewModel.currentTrackId.observe(viewLifecycleOwner) { trackId ->
+            adapter.setSelectedTrackId(trackId)
         }
     }
 }

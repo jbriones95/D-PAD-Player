@@ -20,9 +20,6 @@ class HomeFragment : Fragment() {
 
     private val viewModel: MusicViewModel by activityViewModels()
 
-    private lateinit var miniPlayer: MiniPlayerBinder
-    private lateinit var librarySummary: TextView
-
     data class MenuItem(val labelRes: Int, val iconRes: Int, val tag: String)
 
     private var lastFocusedPos = 0
@@ -35,7 +32,6 @@ class HomeFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         lastFocusedPos = viewModel.homeMenuFocusPos
-        librarySummary = view.findViewById(R.id.tv_home_subtitle)
 
         val menuItems = listOf(
             MenuItem(R.string.menu_songs,     R.drawable.ic_music_note,    "songs"),
@@ -43,6 +39,7 @@ class HomeFragment : Fragment() {
             MenuItem(R.string.menu_artists,   R.drawable.ic_account_circle,"artists"),
             MenuItem(R.string.menu_genres,    R.drawable.ic_genre,         "genres"),
             MenuItem(R.string.menu_playlists, R.drawable.ic_queue_music,   "playlists"),
+            MenuItem(R.string.menu_queue,     R.drawable.ic_playlist_play, "queue"),
             MenuItem(R.string.menu_settings,  R.drawable.ic_more_vert,     "settings"),
         )
 
@@ -60,12 +57,10 @@ class HomeFragment : Fragment() {
                 "artists"   -> (activity as? MainActivity)?.openLibraryTab(2)
                 "genres"    -> (activity as? MainActivity)?.openLibraryTab(3)
                 "playlists" -> (activity as? MainActivity)?.openLibraryTab(4)
+                "queue"     -> (activity as? MainActivity)?.openQueue()
                 "settings"  -> (activity as? MainActivity)?.openSettings()
             }
         }
-
-        miniPlayer = MiniPlayerBinder(view.findViewById(R.id.mini_player), requireActivity() as MainActivity)
-            .attach(R.id.recycler_menu) { focusMenuItem(recycler) }
 
         // Request focus on the last-focused item once the recycler is laid out
         focusMenuItem(recycler)
@@ -99,27 +94,9 @@ class HomeFragment : Fragment() {
 
     private fun observeViewModel() {
         viewModel.tracks.observe(viewLifecycleOwner) { tracks ->
-            librarySummary.text = resources.getQuantityString(
-                R.plurals.home_track_count,
-                tracks.size,
-                tracks.size
-            )
+            view?.findViewById<TextView>(R.id.tv_home_subtitle)?.text =
+                resources.getQuantityString(R.plurals.home_track_count, tracks.size, tracks.size)
         }
-        viewModel.currentIndex.observe(viewLifecycleOwner) { refreshMiniPlayer() }
-        viewModel.isPlaying.observe(viewLifecycleOwner)   { playing ->
-            miniPlayer.setPlaying(playing)
-            refreshMiniPlayer()
-        }
-        viewModel.position.observe(viewLifecycleOwner)    { pos -> miniPlayer.setPosition(pos) }
-    }
-
-    private fun refreshMiniPlayer() {
-        val activity = activity as? MainActivity ?: return
-        miniPlayer.bind(
-            track = activity.currentTrack(),
-            isPlaying = viewModel.isPlaying.value == true,
-            positionMs = viewModel.position.value ?: 0L
-        )
     }
 }
 
@@ -137,8 +114,12 @@ class HomeMenuAdapter(
 
         init {
             applyItemFocusBackground(clickable)
-            clickable.setOnClickListener { onClick(items[bindingAdapterPosition]) }
-            clickable.setupDpadItem { onClick(items[bindingAdapterPosition]) }
+            fun clickItem() {
+                val pos = bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) onClick(items[pos])
+            }
+            clickable.setOnClickListener { clickItem() }
+            clickable.setupDpadItem { clickItem() }
         }
     }
 

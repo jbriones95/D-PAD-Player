@@ -26,7 +26,6 @@ import com.example.dpadplayer.playback.Track
 import com.example.dpadplayer.db.PlaylistEntity
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
@@ -41,8 +40,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        // Scale text only. Scaling density shrinks the dp canvas, so "Large"
+        // made small screens fit less content instead of being easier to read.
         val configuration = Configuration(newBase.resources.configuration).apply {
-            densityDpi = (densityDpi * scale).roundToInt().coerceAtLeast(120)
+            fontScale = (fontScale * scale).coerceIn(0.8f, 1.6f)
         }
         super.attachBaseContext(newBase.createConfigurationContext(configuration))
     }
@@ -51,28 +52,26 @@ class MainActivity : AppCompatActivity() {
     private var service: PlaybackService? = null
     private var bound = false
 
+    // One bar for the whole app (see activity_main.xml).
+    private lateinit var miniPlayer: MiniPlayerBinder
+
+    // Kept so a second rescan request can't stack a duplicate completion message.
+    private var scanObserver: androidx.lifecycle.Observer<Boolean>? = null
+
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-            service = (binder as PlaybackService.LocalBinder).getService()
-            bound = true
-            // Push current track list into service only if the service queue is empty
-            viewModel.tracks.value?.let { tracks ->
-                if (service!!.tracks.isEmpty() && tracks.isNotEmpty()) {
-                    service!!.tracks.addAll(tracks)
-                    // (Optional) service!!.notifyQueueChanged() if you exposed it publicly
-                }
-            }
-            // Restore selected index in adapter
-            val idx = service!!.currentIndex
-            if (idx >= 0) viewModel.setCurrentIndex(idx)
-            
-            // Set initial queue state to ViewModel
-            viewModel.setQueue(service!!.tracks.toList())
-            
+            val svc = (binder as PlaybackService.LocalBinder).getService()
+            service = svc
+            // Restore the real playback state; an empty queue has no current track.
+            val idx = svc.currentIndex
+            val valid = idx in svc.tracks.indices
+            viewModel.setCurrentIndex(if (valid) idx else -1)
+            viewModel.setCurrentTrackId(if (valid) svc.tracks[idx].id else -1L)
+            viewModel.setQueue(svc.tracks.toList())
             setupServiceCallbacks()
         }
         override fun onServiceDisconnected(name: ComponentName) {
-            bound = false
+            // The binding itself is still registered; onStop() unbinds it.
             service = null
         }
     }
@@ -90,10 +89,19 @@ class MainActivity : AppCompatActivity() {
 
         // Apply saved accent + night mode before inflating
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-        SettingsFragment.applyTheme(prefs.getString("theme", "system") ?: "system")
-        setTheme(SettingsFragment.accentThemeRes(prefs.getString("accent", "blue") ?: "blue"))
+        val accent = prefs.getString("accent", "blue") ?: "blue"
+        SettingsFragment.applyTheme(prefs.getString("theme", "system") ?: "system", accent)
+        setTheme(SettingsFragment.accentThemeRes(accent))
 
         setContentView(R.layout.activity_main)
+
+        miniPlayer = MiniPlayerBinder(findViewById(R.id.mini_player), this)
+            .attach(android.view.View.NO_ID)
+        viewModel.currentIndex.observe(this) { refreshMiniPlayer() }
+        viewModel.isPlaying.observe(this) { refreshMiniPlayer() }
+        viewModel.position.observe(this) { refreshMiniPlayer() }
+        viewModel.queue.observe(this) { refreshMiniPlayer() }
+        supportFragmentManager.addOnBackStackChangedListener { refreshMiniPlayer() }
 
         // Show HomeFragment as the root screen
         if (savedInstanceState == null) {
@@ -108,8 +116,13 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         Intent(this, PlaybackService::class.java).also { intent ->
-            ContextCompat.startForegroundService(this, intent)
-            bindService(intent, connection, BIND_AUTO_CREATE)
+            // Plain startService: we're in the foreground here, and promoting
+            // to foreground before anything plays would post an empty media
+            // notification on every launch.
+            startService(intent)
+            // Track the connection itself, not the service object: the bind can
+            // still be pending when onStop() runs, and it must be released.
+            bound = bindService(intent, connection, BIND_AUTO_CREATE)
         }
     }
 
@@ -127,6 +140,16 @@ class MainActivity : AppCompatActivity() {
             unbindService(connection)
             bound = false
         }
+    }
+
+    private fun refreshMiniPlayer() {
+        // The full player repeats these controls, so the bar is hidden there.
+        val onPlayerScreen = supportFragmentManager.findFragmentByTag(TAG_PLAYER)?.isVisible == true
+        miniPlayer.bind(
+            track = if (onPlayerScreen) null else currentTrack(),
+            isPlaying = viewModel.isPlaying.value == true,
+            positionMs = viewModel.position.value ?: 0L
+        )
     }
 
     // ── Fragment navigation ────────────────────────────────────────────────────
@@ -326,6 +349,16 @@ class MainActivity : AppCompatActivity() {
         return service?.moveQueueItem(from, to) == true
     }
 
+    fun removeQueueItem(index: Int): Boolean {
+        return service?.removeQueueItem(index) == true
+    }
+
+    fun clearQueue() {
+        val svc = service ?: return
+        svc.clearQueue()
+        showMessage(getString(R.string.msg_queue_cleared))
+    }
+
     fun openEqualizer() {
         val sessionId = service?.audioSessionId ?: return
 
@@ -363,24 +396,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAddToPlaylistDialog(track: Track) {
-        val playlists = viewModel.playlists.value ?: emptyList()
-        if (playlists.isEmpty()) {
-            showCreateAndAddDialog(track)
-            return
-        }
-        val options = (playlists.map { it.name } + listOf(getString(R.string.menu_new_playlist_with_plus))).toTypedArray()
-        android.app.AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_add_to_playlist_title)
-            .setItems(options) { _, which ->
-                if (which < playlists.size) {
-                    viewModel.addTracksToPlaylist(playlists[which].id, listOf(track))
-                    showMessage(getString(R.string.msg_added_to_playlist, playlists[which].name))
-                } else {
-                    showCreateAndAddDialog(track)
-                }
+        // Read the playlists straight from the database: the LiveData may not
+        // be observed on this screen and would be null/stale here.
+        lifecycleScope.launch {
+            val playlists = viewModel.getPlaylistsOnce()
+            if (playlists.isEmpty()) {
+                showCreateAndAddDialog(track)
+                return@launch
             }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
+            val options = (playlists.map { it.name } + listOf(getString(R.string.menu_new_playlist_with_plus))).toTypedArray()
+            android.app.AlertDialog.Builder(this@MainActivity)
+                .setTitle(R.string.dialog_add_to_playlist_title)
+                .setItems(options) { _, which ->
+                    if (which < playlists.size) {
+                        viewModel.addTracksToPlaylist(playlists[which].id, listOf(track))
+                        showMessage(getString(R.string.msg_added_to_playlist, playlists[which].name))
+                    } else {
+                        showCreateAndAddDialog(track)
+                    }
+                }
+                .setNegativeButton(R.string.action_cancel, null)
+                .show()
+        }
     }
 
     private fun showCreateAndAddDialog(track: Track) {
@@ -432,6 +469,7 @@ class MainActivity : AppCompatActivity() {
         svc.onTrackChanged = { index ->
             runOnUiThread {
                 viewModel.setCurrentIndex(index)
+                viewModel.setCurrentTrackId(svc.tracks.getOrNull(index)?.id ?: -1L)
             }
         }
         svc.onPlaybackStateChanged = { isPlaying ->
@@ -523,27 +561,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun rescanLibrary() {
-        if (hasStoragePermission()) {
-            onPermissionGranted()
-            showMessage(getString(R.string.msg_rescanning_library))
-            // Replace the "scanning" message with a result once the scan lands,
-            // so the user always gets a definite outcome.
-            viewModel.isScanning.observe(this, object : androidx.lifecycle.Observer<Boolean> {
-                private var done = false
-                override fun onChanged(scanning: Boolean) {
-                    if (!scanning && !done) {
-                        done = true
-                        showMessage(getString(
-                            R.string.scan_complete,
-                            viewModel.tracks.value?.size ?: 0
-                        ))
-                        viewModel.isScanning.removeObserver(this)
-                    }
-                }
-            })
-        } else {
+        if (!hasStoragePermission()) {
             checkPermissionsAndLoad()
+            return
         }
+        showMessage(getString(R.string.msg_rescanning_library))
+        scanObserver?.let { viewModel.isScanning.removeObserver(it) }
+        // Observe before starting: LiveData replays the current (idle) value
+        // immediately, so ignore "not scanning" until a scan has actually begun.
+        val observer = object : androidx.lifecycle.Observer<Boolean> {
+            private var started = false
+            override fun onChanged(scanning: Boolean) {
+                if (scanning) {
+                    started = true
+                    return
+                }
+                if (!started) return
+                viewModel.isScanning.removeObserver(this)
+                scanObserver = null
+                showMessage(getString(
+                    R.string.scan_complete,
+                    viewModel.tracks.value?.size ?: 0
+                ))
+            }
+        }
+        scanObserver = observer
+        viewModel.isScanning.observe(this, observer)
+        onPermissionGranted()
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────

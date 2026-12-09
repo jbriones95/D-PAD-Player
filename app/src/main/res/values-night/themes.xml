@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Night mode overrides -->
-    <style name="Theme.DPadPlayer.Base" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <!-- Night mode overrides. Inherit the shared settings from the day file
+         (Theme.DPadPlayer.Common) so error colours and window flags survive. -->
+    <style name="Theme.DPadPlayer.Base" parent="Theme.DPadPlayer.Common">
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:navigationBarColor">?attr/colorSurface</item>
         <!-- Ensure status and navigation bar icons are light in dark mode -->
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>

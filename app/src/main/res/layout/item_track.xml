@@ -21,7 +21,7 @@
         android:id="@+id/playing_indicator"
         android:layout_width="@dimen/playing_indicator_width"
         android:layout_height="0dp"
-        android:background="?attr/colorPrimary"
+        android:background="?attr/colorAccentContent"
         android:visibility="invisible"
         app:layout_constraintBottom_toBottomOf="@+id/tv_item_art"
         app:layout_constraintStart_toStartOf="parent"

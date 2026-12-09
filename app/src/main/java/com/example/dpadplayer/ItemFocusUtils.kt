@@ -11,6 +11,7 @@ import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 
 /**
@@ -24,7 +25,7 @@ import com.google.android.material.button.MaterialButton
  * Call this once per ViewHolder in its `init` block.
  */
 fun applyItemFocusBackground(view: View) {
-    val primary = resolveColor(view.context, com.google.android.material.R.attr.colorPrimary)
+    val primary = resolveColor(view.context, R.attr.colorAccentContent)
     val onSurface = resolveColor(view.context, com.google.android.material.R.attr.colorOnSurface)
 
     // Keep fill light so overlay-based focus targets do not hide underlying titles.
@@ -80,7 +81,7 @@ fun applyItemFocusBackground(view: View) {
 fun applyMiniPlayerFocusBackground(view: View) {
     if (view is MaterialButton) return
 
-    val primary = resolveColor(view.context, com.google.android.material.R.attr.colorPrimary)
+    val primary = resolveColor(view.context, R.attr.colorAccentContent)
     val onSurface = resolveColor(view.context, com.google.android.material.R.attr.colorOnSurface)
 
     val focusFill = Color.argb(0x1E, Color.red(primary), Color.green(primary), Color.blue(primary))
@@ -136,12 +137,14 @@ fun applyPlayerControlFocusBackground(view: View) {
 }
 
 fun applyTopBarTabFocusBackground(view: View) {
-    val primary = resolveColor(view.context, com.google.android.material.R.attr.colorPrimary)
+    val primary = resolveColor(view.context, R.attr.colorAccentContent)
+    val onSurface = resolveColor(view.context, com.google.android.material.R.attr.colorOnSurface)
 
     val selectedFill = Color.argb(0x14, Color.red(primary), Color.green(primary), Color.blue(primary))
     val focusFill = Color.argb(0x24, Color.red(primary), Color.green(primary), Color.blue(primary))
-    val focusOuterStroke = Color.argb(0xF2, Color.red(primary), Color.green(primary), Color.blue(primary))
-    val focusInnerStroke = Color.argb(0x99, Color.red(primary), Color.green(primary), Color.blue(primary))
+    // Outer ring in onSurface so focus is unmistakable even for light accents.
+    val focusOuterStroke = Color.argb(0xF2, Color.red(onSurface), Color.green(onSurface), Color.blue(onSurface))
+    val focusInnerStroke = Color.argb(0xCC, Color.red(primary), Color.green(primary), Color.blue(primary))
 
     val selectedDrawable = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
@@ -185,7 +188,7 @@ fun applyTopBarTabFocusBackground(view: View) {
 
 fun materialButtonFocusChangeHandler(button: MaterialButton): (View, Boolean) -> Unit {
     val context = button.context
-    val primary = resolveColor(context, com.google.android.material.R.attr.colorPrimary)
+    val primary = resolveColor(context, R.attr.colorAccentContent)
     val onSurface = resolveColor(context, com.google.android.material.R.attr.colorOnSurface)
     val defaultBackgroundTint = button.backgroundTintList
     val defaultStrokeColor = button.strokeColor
@@ -253,9 +256,39 @@ fun View.setupDpadItem(
     setOnKeyListener { _, keyCode, event ->
         if (event.action == KeyEvent.ACTION_DOWN &&
             (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)) {
-            onClick()
+            // Holding the key repeats ACTION_DOWN; don't toggle/add repeatedly.
+            if (event.repeatCount == 0) onClick()
             true
         } else false
+    }
+}
+
+/**
+ * Requests focus on the row at [position], retrying for a few frames while
+ * the RecyclerView lays out. A single post can run before any child exists,
+ * which would strand a D-pad user with nothing focused.
+ */
+fun RecyclerView.focusItemAt(position: Int, attemptsLeft: Int = 5) {
+    post {
+        if (!isAttachedToWindow || !isShown) return@post
+        val count = adapter?.itemCount ?: 0
+        if (position !in 0 until count) return@post
+
+        val laidOut = try {
+            layoutManager?.findViewByPosition(position)
+        } catch (_: Exception) {
+            null
+        }
+        if (laidOut == null && position > 0) {
+            scrollToPosition(position)
+            if (attemptsLeft > 0) focusItemAt(position, attemptsLeft - 1)
+            return@post
+        }
+        val child = laidOut ?: if (childCount > 0) getChildAt(0) else null
+        val target = child?.findViewById<View?>(R.id.clickable_item) ?: child
+        if (target?.requestFocus() != true && attemptsLeft > 0) {
+            focusItemAt(position, attemptsLeft - 1)
+        }
     }
 }
 

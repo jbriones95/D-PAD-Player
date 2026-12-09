@@ -25,27 +25,55 @@ class PlayerFragment : Fragment() {
 
     private val viewModel: MusicViewModel by activityViewModels()
 
-    private lateinit var btnBack: MaterialButton
-    private lateinit var btnQueue: MaterialButton
-    private lateinit var tvTrackCounter: TextView
-    private lateinit var tvSleepTimerStatus: TextView
-    private lateinit var albumArt: ImageView
-    private lateinit var tvTitle: TextView
-    private lateinit var tvArtist: TextView
-    private lateinit var tvAlbum: TextView
-    private lateinit var tvPosition: TextView
-    private lateinit var tvDuration: TextView
-    private lateinit var seekBar: SeekBar
-    private lateinit var btnShuffle: MaterialButton
-    private lateinit var btnRepeat: MaterialButton
-    private lateinit var btnRewind: MaterialButton
-    private lateinit var btnPrev: MaterialButton
-    private lateinit var btnPlay: MaterialButton
-    private lateinit var btnNext: MaterialButton
-    private lateinit var btnForward: MaterialButton
-    private lateinit var btnSleepTimer: MaterialButton
-    private lateinit var btnSpeed: MaterialButton
-    private lateinit var btnEqualizer: MaterialButton
+    // Views live in a nullable holder so onDestroyView can release the whole
+    // hierarchy while this fragment sits on the back stack.
+    private class Views(
+        val btnBack: MaterialButton,
+        val btnQueue: MaterialButton,
+        val tvTrackCounter: TextView,
+        val tvSleepTimerStatus: TextView,
+        val albumArt: ImageView,
+        val tvTitle: TextView,
+        val tvArtist: TextView,
+        val tvAlbum: TextView,
+        val tvPosition: TextView,
+        val tvDuration: TextView,
+        val seekBar: SeekBar,
+        val btnShuffle: MaterialButton,
+        val btnRepeat: MaterialButton,
+        val btnRewind: MaterialButton,
+        val btnPrev: MaterialButton,
+        val btnPlay: MaterialButton,
+        val btnNext: MaterialButton,
+        val btnForward: MaterialButton,
+        val btnSleepTimer: MaterialButton,
+        val btnSpeed: MaterialButton,
+        val btnEqualizer: MaterialButton,
+    )
+
+    private var views: Views? = null
+
+    private val btnBack get() = views!!.btnBack
+    private val btnQueue get() = views!!.btnQueue
+    private val tvTrackCounter get() = views!!.tvTrackCounter
+    private val tvSleepTimerStatus get() = views!!.tvSleepTimerStatus
+    private val albumArt get() = views!!.albumArt
+    private val tvTitle get() = views!!.tvTitle
+    private val tvArtist get() = views!!.tvArtist
+    private val tvAlbum get() = views!!.tvAlbum
+    private val tvPosition get() = views!!.tvPosition
+    private val tvDuration get() = views!!.tvDuration
+    private val seekBar get() = views!!.seekBar
+    private val btnShuffle get() = views!!.btnShuffle
+    private val btnRepeat get() = views!!.btnRepeat
+    private val btnRewind get() = views!!.btnRewind
+    private val btnPrev get() = views!!.btnPrev
+    private val btnPlay get() = views!!.btnPlay
+    private val btnNext get() = views!!.btnNext
+    private val btnForward get() = views!!.btnForward
+    private val btnSleepTimer get() = views!!.btnSleepTimer
+    private val btnSpeed get() = views!!.btnSpeed
+    private val btnEqualizer get() = views!!.btnEqualizer
 
     private var seekBarDragging = false
 
@@ -56,27 +84,29 @@ class PlayerFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        btnBack        = view.findViewById(R.id.btn_back)
-        btnQueue       = view.findViewById(R.id.btn_queue)
-        tvTrackCounter = view.findViewById(R.id.tv_track_counter)
-        tvSleepTimerStatus = view.findViewById(R.id.tv_sleep_timer_status)
-        albumArt       = view.findViewById(R.id.album_art)
-        tvTitle        = view.findViewById(R.id.tv_title)
-        tvArtist       = view.findViewById(R.id.tv_artist)
-        tvAlbum        = view.findViewById(R.id.tv_album)
-        tvPosition     = view.findViewById(R.id.tv_position)
-        tvDuration     = view.findViewById(R.id.tv_duration)
-        seekBar        = view.findViewById(R.id.seek_bar)
-        btnShuffle     = view.findViewById(R.id.btn_shuffle)
-        btnRepeat      = view.findViewById(R.id.btn_repeat)
-        btnRewind      = view.findViewById(R.id.btn_rewind)
-        btnPrev        = view.findViewById(R.id.btn_prev)
-        btnPlay        = view.findViewById(R.id.btn_play)
-        btnNext        = view.findViewById(R.id.btn_next)
-        btnForward     = view.findViewById(R.id.btn_forward)
-        btnSleepTimer  = view.findViewById(R.id.btn_sleep_timer)
-        btnSpeed       = view.findViewById(R.id.btn_speed)
-        btnEqualizer   = view.findViewById(R.id.btn_equalizer)
+        views = Views(
+            btnBack        = view.findViewById(R.id.btn_back),
+            btnQueue       = view.findViewById(R.id.btn_queue),
+            tvTrackCounter = view.findViewById(R.id.tv_track_counter),
+            tvSleepTimerStatus = view.findViewById(R.id.tv_sleep_timer_status),
+            albumArt       = view.findViewById(R.id.album_art),
+            tvTitle        = view.findViewById(R.id.tv_title),
+            tvArtist       = view.findViewById(R.id.tv_artist),
+            tvAlbum        = view.findViewById(R.id.tv_album),
+            tvPosition     = view.findViewById(R.id.tv_position),
+            tvDuration     = view.findViewById(R.id.tv_duration),
+            seekBar        = view.findViewById(R.id.seek_bar),
+            btnShuffle     = view.findViewById(R.id.btn_shuffle),
+            btnRepeat      = view.findViewById(R.id.btn_repeat),
+            btnRewind      = view.findViewById(R.id.btn_rewind),
+            btnPrev        = view.findViewById(R.id.btn_prev),
+            btnPlay        = view.findViewById(R.id.btn_play),
+            btnNext        = view.findViewById(R.id.btn_next),
+            btnForward     = view.findViewById(R.id.btn_forward),
+            btnSleepTimer  = view.findViewById(R.id.btn_sleep_timer),
+            btnSpeed       = view.findViewById(R.id.btn_speed),
+            btnEqualizer   = view.findViewById(R.id.btn_equalizer),
+        )
 
         btnBack.setOnClickListener { navigateBack() }
         applyPlayerControlFocusBackground(btnBack)
@@ -104,11 +134,17 @@ class PlayerFragment : Fragment() {
         }
     }
 
+    override fun onDestroyView() {
+        views = null
+        super.onDestroyView()
+    }
+
     override fun onResume() {
         super.onResume()
-        // Only seed focus the first time; otherwise returning from a dialog
-        // or the queue screen would yank focus away from whatever the user chose.
-        if (seekBar.findFocus() == null && albumArt.findFocus() == null) {
+        // Only seed focus when nothing on this screen holds it; otherwise
+        // returning from a dialog or the queue would yank focus away from
+        // whatever the user had chosen (shuffle, repeat, EQ, ...).
+        if (view?.findFocus() == null) {
             btnPlay.requestFocus()
         }
         refreshNowPlaying()

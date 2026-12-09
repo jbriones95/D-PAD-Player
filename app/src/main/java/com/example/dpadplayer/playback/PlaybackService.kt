@@ -110,7 +110,7 @@ class PlaybackService : Service() {
     private var lastSleepRemainingBucket: Long = Long.MIN_VALUE
 
     val tracks = mutableListOf<Track>()
-    var currentIndex = 0
+    var currentIndex = -1
         private set
 
     // Shuffle / repeat state
@@ -189,7 +189,9 @@ class PlaybackService : Service() {
                         // appears in the status bar and doesn't keep the process alive.
                         requestServiceStop(removeNotification = true)
                     } else {
-                        if (!keepServiceWhenPaused()) {
+                        // Don't tear the service down mid-track-change: the player
+                        // briefly reports "not playing" while the next item is prepared.
+                        if (!isTransitioning && !keepServiceWhenPaused()) {
                             requestServiceStop(removeNotification = true)
                             return
                         }
@@ -210,9 +212,16 @@ class PlaybackService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         android.util.Log.d("PlaybackSvc", "onStartCommand action=${intent?.action} flags=$flags")
-        // Must call startForeground() immediately for any startForegroundService() request,
-        // regardless of playback state, to avoid RemoteServiceException.
-        tryStartForeground()
+        // A new command means the service is alive again (it may have been
+        // stopped and restarted while still bound), so clear the stop flag.
+        isStoppingService = false
+        // Commands arrive via startForegroundService(), which requires
+        // startForeground() immediately to avoid RemoteServiceException.
+        // MainActivity's plain startService() (null action, nothing playing)
+        // must not post an empty media notification.
+        if (intent?.action != null || player.isPlaying || tracks.isNotEmpty()) {
+            tryStartForeground()
+        }
         MediaButtonReceiver.handleIntent(mediaSession, intent)
         when (intent?.action) {
             COMMAND_PLAY       -> requestAudioFocusAndPlay()
@@ -306,7 +315,7 @@ class PlaybackService : Service() {
             }
             // If enrichment provided new album art or updated metadata, apply it
             ensureActive()
-            if (index in tracks.indices) {
+            if (index in tracks.indices && tracks[index].id == t.id) {
                 val old = tracks[index]
                 if (enriched != old) {
                     tracks[index] = enriched
@@ -321,6 +330,8 @@ class PlaybackService : Service() {
         updatePlaybackState()
         onTrackChanged?.invoke(index)
         recordPlayStat(tracks[index].id)
+        ensureShuffleOrder()
+        isStoppingService = false
         isTransitioning = false
     }
 
@@ -337,6 +348,7 @@ class PlaybackService : Service() {
             tracks.clear()
             tracks.addAll(loaded)
             prepareAndPlay(idx)
+            if (shuffleOn) buildShuffleOrder()
             notifyQueueChanged()
             restartBatchEnrichment()
         }
@@ -383,7 +395,9 @@ class PlaybackService : Service() {
 
     private fun requestAudioFocus(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            audioFocusRequest = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            // Reuse one AudioFocusRequest: building a new one per track leaked
+            // every earlier request (only the last one was ever abandoned).
+            val request = audioFocusRequest ?: android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(android.media.AudioAttributes.Builder()
                     .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -391,7 +405,8 @@ class PlaybackService : Service() {
                 .setWillPauseWhenDucked(pauseWhenDucked())
                 .setOnAudioFocusChangeListener(audioFocusChangeListener)
                 .build()
-            audioManager.requestAudioFocus(audioFocusRequest!!) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                .also { audioFocusRequest = it }
+            audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         } else {
             @Suppress("DEPRECATION")
             audioManager.requestAudioFocus(audioFocusChangeListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) ==
@@ -430,6 +445,7 @@ class PlaybackService : Service() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+            audioFocusRequest = null
         } else {
             @Suppress("DEPRECATION")
             audioManager.abandonAudioFocus(audioFocusChangeListener)
@@ -443,8 +459,8 @@ class PlaybackService : Service() {
     fun playTracks(newTracks: List<Track>, startIndex: Int) {
         tracks.clear()
         tracks.addAll(newTracks)
-        if (shuffleOn) buildShuffleOrder()
         prepareAndPlay(startIndex)
+        if (shuffleOn) buildShuffleOrder()
         notifyQueueChanged()
         // Restart batch enrichment when a new queue is played
         restartBatchEnrichment()
@@ -468,12 +484,15 @@ class PlaybackService : Service() {
                 return
             }
             shuffleOn -> {
-                shufflePos = (shufflePos + 1) % shuffleOrder.size
+                ensureShuffleOrder()
+                // With no current track, start at the first shuffled entry
+                // instead of skipping it.
+                if (currentIndex >= 0) shufflePos = (shufflePos + 1) % shuffleOrder.size
                 prepareAndPlay(shuffleOrder[shufflePos])
             }
             repeatMode == REPEAT_ALL -> prepareAndPlay((currentIndex + 1) % tracks.size)
             currentIndex < tracks.size - 1 -> prepareAndPlay(currentIndex + 1)
-            else -> { player.seekTo(0); player.pause() } // end of list, stop
+            else -> { player.seekTo(0); player.pause(); isTransitioning = false } // end of list, stop
         }
     }
 
@@ -486,7 +505,8 @@ class PlaybackService : Service() {
         }
         when {
             shuffleOn -> {
-                shufflePos = ((shufflePos - 1) + shuffleOrder.size) % shuffleOrder.size
+                ensureShuffleOrder()
+                if (currentIndex >= 0) shufflePos = ((shufflePos - 1) + shuffleOrder.size) % shuffleOrder.size
                 prepareAndPlay(shuffleOrder[shufflePos])
             }
             else -> prepareAndPlay(if (currentIndex - 1 < 0) tracks.size - 1 else currentIndex - 1)
@@ -508,14 +528,7 @@ class PlaybackService : Service() {
         }
         val insertIndex = currentIndex + 1
         tracks.add(insertIndex, track)
-        if (shuffleOn) {
-            shuffleOrder.add(shufflePos + 1, insertIndex)
-            for (i in 0 until shuffleOrder.size) {
-                if (i != (shufflePos + 1) && shuffleOrder[i] >= insertIndex) {
-                    shuffleOrder[i]++
-                }
-            }
-        }
+        ensureShuffleOrder()
         notifyQueueChanged()
     }
 
@@ -527,9 +540,7 @@ class PlaybackService : Service() {
             return
         }
         tracks.add(track)
-        if (shuffleOn) {
-            shuffleOrder.add(tracks.size - 1)
-        }
+        ensureShuffleOrder()
         notifyQueueChanged()
         restartBatchEnrichment()
     }
@@ -541,8 +552,20 @@ class PlaybackService : Service() {
 
     private fun buildShuffleOrder() {
         shuffleOrder.clear()
-        shuffleOrder.addAll((tracks.indices).toMutableList().also { it.shuffle() })
+        shuffleOrder.addAll(tracks.indices.shuffled())
         shufflePos = shuffleOrder.indexOf(currentIndex).coerceAtLeast(0)
+    }
+
+    // Keep the shuffled order in sync with the queue. Rebuild it when the queue
+    // changed shape or the current track dropped out of it; otherwise just move
+    // the cursor back to the current track.
+    private fun ensureShuffleOrder() {
+        if (!shuffleOn) return
+        if (shuffleOrder.size != tracks.size || !shuffleOrder.contains(currentIndex)) {
+            buildShuffleOrder()
+        } else {
+            shufflePos = shuffleOrder.indexOf(currentIndex).coerceAtLeast(0)
+        }
     }
 
     // Start or restart the background batch enrichment worker. The worker runs
@@ -557,7 +580,9 @@ class PlaybackService : Service() {
                 if (t.filePath.isNotBlank() && t.albumArtUri == t.mediaStoreAlbumArtUri) {
                     val enriched = withContext(Dispatchers.IO) { MediaStoreScanner.enrichTrack(applicationContext, t) }
                     ensureActive()
-                    if (i in tracks.indices && enriched != tracks[i]) {
+                    // The queue may have been reordered while enrichment ran;
+                    // only write back if this slot still holds the same track.
+                    if (i in tracks.indices && tracks[i].id == t.id && enriched != tracks[i]) {
                         tracks[i] = enriched
                         mainHandler.post { onQueueChanged?.invoke(tracks.toList()) }
                     }
@@ -580,8 +605,11 @@ class PlaybackService : Service() {
         if (isTransitioning) return false
         // If there are no tracks queued, nothing to show — stop the service.
         if (tracks.isEmpty()) return true
-        // If player is in an ended or idle state and not playing, stop.
         val state = player.playbackState
+        // A finished track will be advanced by onPlaybackStateChanged(ENDED);
+        // stopping now would kill playback between tracks.
+        if (state == Player.STATE_ENDED && currentIndex in 0 until tracks.lastIndex) return false
+        // If player is in an ended or idle state and not playing, stop.
         if (!player.isPlaying && (state == Player.STATE_IDLE || state == Player.STATE_ENDED)) return true
         // Otherwise keep the service alive so the user can resume playback.
         return false
@@ -731,6 +759,47 @@ class PlaybackService : Service() {
         onTrackChanged?.invoke(currentIndex)
         notifyQueueChanged()
         return true
+    }
+
+    /** Drops one queue entry. Removing the playing entry advances to the next. */
+    fun removeQueueItem(index: Int): Boolean {
+        if (index !in tracks.indices) return false
+        val wasCurrent = index == currentIndex
+        tracks.removeAt(index)
+
+        if (tracks.isEmpty()) {
+            currentIndex = -1
+            shuffleOrder.clear()
+            shufflePos = 0
+            player.stop()
+            player.clearMediaItems()
+            notifyQueueChanged()
+            onTrackChanged?.invoke(-1)
+            requestServiceStop(removeNotification = true)
+            return true
+        }
+        if (wasCurrent) {
+            prepareAndPlay(index.coerceAtMost(tracks.size - 1))
+        } else {
+            if (index < currentIndex) currentIndex--
+            if (shuffleOn) buildShuffleOrder()
+            onTrackChanged?.invoke(currentIndex)
+        }
+        notifyQueueChanged()
+        return true
+    }
+
+    fun clearQueue() {
+        if (tracks.isEmpty()) return
+        tracks.clear()
+        currentIndex = -1
+        shuffleOrder.clear()
+        shufflePos = 0
+        player.stop()
+        player.clearMediaItems()
+        notifyQueueChanged()
+        onTrackChanged?.invoke(-1)
+        requestServiceStop(removeNotification = true)
     }
 
     // ─── Notification ─────────────────────────────────────────────────────────

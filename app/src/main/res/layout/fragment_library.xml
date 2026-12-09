@@ -86,6 +86,8 @@
             android:textAppearance="?attr/textAppearanceTitleMedium"
             android:textColor="?attr/colorOnSurface"
             android:textStyle="bold"
+            android:singleLine="true"
+            android:ellipsize="end"
             android:paddingEnd="0dp"
             android:gravity="center"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -103,8 +105,8 @@
         android:background="?attr/colorSurface"
         app:tabMode="scrollable"
         app:tabGravity="fill"
-        app:tabIndicatorColor="?attr/colorPrimary"
-        app:tabSelectedTextColor="?attr/colorPrimary"
+        app:tabIndicatorColor="?attr/colorAccentContent"
+        app:tabSelectedTextColor="?attr/colorAccentContent"
         app:tabTextColor="?attr/colorOnSurfaceVariant"
         android:elevation="0dp" />
 
@@ -117,8 +119,5 @@
         android:focusable="false"
         android:focusableInTouchMode="false"
         android:nextFocusDown="@id/mini_open_player" />
-
-    <!-- Mini now-playing bar (shared component) -->
-    <include layout="@layout/view_mini_player" />
 
 </LinearLayout>

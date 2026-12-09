@@ -22,7 +22,9 @@ class TrackAdapter(
     private val onMenuClick: ((anchor: View, track: Track, index: Int) -> Unit)? = null
 ) : RecyclerView.Adapter<TrackAdapter.VH>() {
 
-    private var selectedIndex = -1
+    // Match by track identity, not position: this adapter is reused for
+    // filtered/artist/genre/folder lists that don't mirror the playback queue.
+    private var selectedTrackId = Long.MIN_VALUE
 
     /** Called from outside to bind a popup-menu handler. */
     var menuClickListener: ((anchor: View, track: Track, index: Int) -> Unit)? = onMenuClick
@@ -41,13 +43,16 @@ class TrackAdapter(
         })
         items = newItems
         diff.dispatchUpdatesTo(this)
+        // A filtered list can move the playing row without rebinding it.
+        items.indexOfFirst { it.id == selectedTrackId }.takeIf { it >= 0 }?.let { notifyItemChanged(it) }
     }
 
-    fun setSelectedIndex(index: Int) {
-        val old = selectedIndex
-        selectedIndex = index
-        if (old in items.indices) notifyItemChanged(old)
-        if (index in items.indices) notifyItemChanged(index)
+    fun setSelectedTrackId(trackId: Long) {
+        if (selectedTrackId == trackId) return
+        val oldId = selectedTrackId
+        selectedTrackId = trackId
+        items.indexOfFirst { it.id == oldId }.takeIf { it >= 0 }?.let { notifyItemChanged(it) }
+        items.indexOfFirst { it.id == trackId }.takeIf { it >= 0 }?.let { notifyItemChanged(it) }
     }
 
     fun itemAt(index: Int): Track? = items.getOrNull(index)
@@ -152,7 +157,7 @@ class TrackAdapter(
             .fallback(R.drawable.ic_music_note)
             .into(holder.art)
 
-        val isActive = position == selectedIndex
+        val isActive = items.getOrNull(position)?.id == selectedTrackId
         // Activate only the clickable_item overlay (not the whole row or menuBtn)
         // so the "now playing" highlight covers exactly what the focus highlight covers.
         val clickableItem = holder.itemView.findViewById<View?>(R.id.clickable_item)

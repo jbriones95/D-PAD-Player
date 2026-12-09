@@ -44,6 +44,19 @@
             android:textColor="?android:attr/textColorPrimary"
             android:maxLines="1"
             android:ellipsize="end" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_clear_queue"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:minWidth="0dp"
+            android:text="@string/action_clear_queue"
+            android:textColor="?attr/colorAccentContent"
+            android:focusable="true"
+            android:focusableInTouchMode="false"
+            android:contentDescription="@string/cd_clear_queue"
+            android:nextFocusDown="@id/recycler_queue" />
     </LinearLayout>
 
     <FrameLayout

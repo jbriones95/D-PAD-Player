@@ -32,7 +32,9 @@ class SettingsFragment : PreferenceFragmentCompat() {
 
         // Theme — apply immediately on change
         findPreference<ListPreference>("theme")?.setOnPreferenceChangeListener { _, newValue ->
-            applyTheme(newValue as String)
+            val accent = androidx.preference.PreferenceManager
+                .getDefaultSharedPreferences(requireContext()).getString("accent", "blue")
+            applyTheme(newValue as String, accent)
             true
         }
 
@@ -93,7 +95,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                     }
                     android.view.KeyEvent.KEYCODE_DPAD_CENTER,
                     android.view.KeyEvent.KEYCODE_ENTER -> {
-                        focusedView.performClick()
+                        if (event.repeatCount == 0) focusedView.performClick()
                         true
                     }
                     else -> false
@@ -120,6 +122,13 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
 
         listView.post { focusFirstPreference() }
+
+        // Prevent piling up rescans (and duplicate completion messages).
+        view.findViewById<MaterialButton>(R.id.btn_settings_rescan)?.let { btnRescan ->
+            viewModel.isScanning.observe(viewLifecycleOwner) { scanning ->
+                btnRescan.isEnabled = !scanning
+            }
+        }
     }
 
     private fun configurePreferenceFocus(row: View) {
@@ -138,7 +147,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 }
                 android.view.KeyEvent.KEYCODE_DPAD_CENTER,
                 android.view.KeyEvent.KEYCODE_ENTER -> {
-                    focusedView.performClick()
+                    if (event.repeatCount == 0) focusedView.performClick()
                     true
                 }
                 else -> false
@@ -165,11 +174,13 @@ class SettingsFragment : PreferenceFragmentCompat() {
             else -> 1.0f
         }
 
-        fun applyTheme(value: String) {
-            val mode = when (value) {
-                "dark"  -> AppCompatDelegate.MODE_NIGHT_YES
-                "light" -> AppCompatDelegate.MODE_NIGHT_NO
-                else    -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        fun applyTheme(value: String, accent: String? = null) {
+            val mode = when {
+                // Retro is a CRT look: always dark, whatever the system says.
+                accent == "retro" -> AppCompatDelegate.MODE_NIGHT_YES
+                value == "dark"   -> AppCompatDelegate.MODE_NIGHT_YES
+                value == "light"  -> AppCompatDelegate.MODE_NIGHT_NO
+                else              -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
             }
             AppCompatDelegate.setDefaultNightMode(mode)
         }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.7
+
+- Fixed shuffle playback crashes and next/previous controls getting stuck at the end of the queue.
+- The playing song is now highlighted correctly on every list screen.
+- Improved D-pad focus: stronger tab focus, focus recovery on empty screens, and no double toggles when holding the center key.
+- Fixed playlists that could appear empty before the library finished loading, and the Folders tab not refreshing.
+- The mini-player now stays visible on detail screens, the queue can be cleared or have songs removed, and it is linked from Home.
+- The full player screen fits small displays better, album art is no longer cropped, and accent colors are easier to read as text.
+- Display size now scales text instead of shrinking the whole screen.
+
 ## 0.9.6
 
 - The playing song is highlighted inside its playlist.

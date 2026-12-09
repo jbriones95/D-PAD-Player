@@ -197,7 +197,9 @@ class DPadMediaBrowserService : MediaBrowserServiceCompat() {
     private fun startPlaybackServiceCommand(action: String, extras: Bundle? = null) {
         val intent = Intent(this, PlaybackService::class.java).setAction(action)
         if (extras != null) intent.putExtras(extras)
-        startService(intent)
+        // These callbacks (media buttons, Android Auto) often run while the app
+        // is in the background, where a plain startService() throws on O+.
+        androidx.core.content.ContextCompat.startForegroundService(this, intent)
     }
 
     private fun browsableItem(

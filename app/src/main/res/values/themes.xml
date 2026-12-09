@@ -1,23 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Accent colour used for text/icons drawn on the surface. colorPrimary
+         stays tuned for fills (toolbar, buttons) and can be too light to read
+         as content (yellow, grey, orange, teal...). -->
+    <attr name="colorAccentContent" format="color" />
+
     <!--
-      Base DPadPlayer theme — shared window/error settings.
-      Each accent variant overrides primary/secondary/surface tokens.
+      Shared by the day and night Base styles so a night override can't drop
+      settings (error colours, window flags) that only live in the day file.
     -->
-    <style name="Theme.DPadPlayer.Base" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.DPadPlayer.Common" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <!-- Error -->
         <item name="colorError">#CF6679</item>
         <item name="colorOnError">#000000</item>
+        <item name="colorAccentContent">?attr/colorPrimary</item>
 
+        <!-- No title bar -->
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+    </style>
+
+    <!--
+      Base DPadPlayer theme — window chrome only.
+      Each accent variant overrides primary/secondary/surface tokens.
+    -->
+    <style name="Theme.DPadPlayer.Base" parent="Theme.DPadPlayer.Common">
         <!-- Status / nav bar -->
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <!-- Let the status bar icons be dark on light themes so they remain visible -->
         <item name="android:windowLightStatusBar">true</item>
-
-        <!-- No title bar -->
-        <item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
     <!-- ── Messaging brand blue (default) ────────────────────────────── -->
@@ -28,6 +41,7 @@
         <item name="colorSecondary">@color/blue_secondary</item>
         <item name="colorSecondaryVariant">@color/blue_secondaryVariant</item>
         <item name="colorOnSecondary">@color/blue_onPrimary</item>
+        <item name="colorAccentContent">@color/blue_accentContent</item>
         <item name="android:colorBackground">@color/blue_surface</item>
         <item name="colorSurface">@color/blue_surface</item>
         <item name="colorOnSurface">@color/blue_onSurface</item>
@@ -43,6 +57,7 @@
         <item name="colorSecondary">@color/deep_purple_secondary</item>
         <item name="colorSecondaryVariant">@color/deep_purple_secondaryVariant</item>
         <item name="colorOnSecondary">@color/deep_purple_onPrimary</item>
+        <item name="colorAccentContent">@color/deep_purple_accentContent</item>
         <item name="android:colorBackground">@color/deep_purple_surface</item>
         <item name="colorSurface">@color/deep_purple_surface</item>
         <item name="colorOnSurface">@color/deep_purple_onSurface</item>
@@ -58,6 +73,7 @@
         <item name="colorSecondary">@color/purple_secondary</item>
         <item name="colorSecondaryVariant">@color/purple_secondaryVariant</item>
         <item name="colorOnSecondary">@color/purple_onPrimary</item>
+        <item name="colorAccentContent">@color/purple_accentContent</item>
         <item name="android:colorBackground">@color/purple_surface</item>
         <item name="colorSurface">@color/purple_surface</item>
         <item name="colorOnSurface">@color/purple_onSurface</item>
@@ -73,6 +89,7 @@
         <item name="colorSecondary">@color/blue_secondary</item>
         <item name="colorSecondaryVariant">@color/blue_secondaryVariant</item>
         <item name="colorOnSecondary">@color/blue_onPrimary</item>
+        <item name="colorAccentContent">@color/blue_accentContent</item>
         <item name="android:colorBackground">@color/blue_surface</item>
         <item name="colorSurface">@color/blue_surface</item>
         <item name="colorOnSurface">@color/blue_onSurface</item>
@@ -88,6 +105,7 @@
         <item name="colorSecondary">@color/teal_secondary</item>
         <item name="colorSecondaryVariant">@color/teal_secondaryVariant</item>
         <item name="colorOnSecondary">@color/teal_onPrimary</item>
+        <item name="colorAccentContent">@color/teal_accentContent</item>
         <item name="android:colorBackground">@color/teal_surface</item>
         <item name="colorSurface">@color/teal_surface</item>
         <item name="colorOnSurface">@color/teal_onSurface</item>
@@ -103,6 +121,7 @@
         <item name="colorSecondary">@color/green_secondary</item>
         <item name="colorSecondaryVariant">@color/green_secondaryVariant</item>
         <item name="colorOnSecondary">@color/green_onPrimary</item>
+        <item name="colorAccentContent">@color/green_accentContent</item>
         <item name="android:colorBackground">@color/green_surface</item>
         <item name="colorSurface">@color/green_surface</item>
         <item name="colorOnSurface">@color/green_onSurface</item>
@@ -118,6 +137,7 @@
         <item name="colorSecondary">@color/red_secondary</item>
         <item name="colorSecondaryVariant">@color/red_secondaryVariant</item>
         <item name="colorOnSecondary">@color/red_onPrimary</item>
+        <item name="colorAccentContent">@color/red_accentContent</item>
         <item name="android:colorBackground">@color/red_surface</item>
         <item name="colorSurface">@color/red_surface</item>
         <item name="colorOnSurface">@color/red_onSurface</item>
@@ -133,6 +153,7 @@
         <item name="colorSecondary">@color/orange_secondary</item>
         <item name="colorSecondaryVariant">@color/orange_secondaryVariant</item>
         <item name="colorOnSecondary">@color/orange_onPrimary</item>
+        <item name="colorAccentContent">@color/orange_accentContent</item>
         <item name="android:colorBackground">@color/orange_surface</item>
         <item name="colorSurface">@color/orange_surface</item>
         <item name="colorOnSurface">@color/orange_onSurface</item>
@@ -148,6 +169,7 @@
         <item name="colorSecondary">@color/yellow_secondary</item>
         <item name="colorSecondaryVariant">@color/yellow_secondaryVariant</item>
         <item name="colorOnSecondary">@color/yellow_onPrimary</item>
+        <item name="colorAccentContent">@color/yellow_accentContent</item>
         <item name="android:colorBackground">@color/yellow_surface</item>
         <item name="colorSurface">@color/yellow_surface</item>
         <item name="colorOnSurface">@color/yellow_onSurface</item>
@@ -163,6 +185,7 @@
         <item name="colorSecondary">@color/grey_secondary</item>
         <item name="colorSecondaryVariant">@color/grey_secondaryVariant</item>
         <item name="colorOnSecondary">@color/grey_onPrimary</item>
+        <item name="colorAccentContent">@color/grey_accentContent</item>
         <item name="android:colorBackground">@color/grey_surface</item>
         <item name="colorSurface">@color/grey_surface</item>
         <item name="colorOnSurface">@color/grey_onSurface</item>
@@ -183,6 +206,7 @@
         <item name="colorSecondary">@color/retro_secondary</item>
         <item name="colorSecondaryVariant">@color/retro_secondaryVariant</item>
         <item name="colorOnSecondary">@color/retro_onPrimary</item>
+        <item name="colorAccentContent">@color/retro_accentContent</item>
         <item name="android:colorBackground">@color/retro_surface</item>
         <item name="colorSurface">@color/retro_surface</item>
         <item name="colorOnSurface">@color/retro_onSurface</item>

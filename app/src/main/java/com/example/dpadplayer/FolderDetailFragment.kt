@@ -72,14 +72,11 @@ class FolderDetailFragment : Fragment() {
             )
             if (!focusRequested && folderTracks.isNotEmpty()) {
                 focusRequested = true
-                recycler.post {
-                    val first = recycler.layoutManager?.findViewByPosition(0) ?: recycler.getChildAt(0)
-                    (first?.findViewById<View?>(R.id.clickable_item) ?: first)?.requestFocus()
-                }
+                recycler.focusItemAt(0)
             }
         }
 
-        viewModel.currentIndex.observe(viewLifecycleOwner) { adapter.setSelectedIndex(it) }
+        viewModel.currentTrackId.observe(viewLifecycleOwner) { adapter.setSelectedTrackId(it) }
     }
 
     private fun tracksForFolder(folderPath: String): List<com.example.dpadplayer.playback.Track> {

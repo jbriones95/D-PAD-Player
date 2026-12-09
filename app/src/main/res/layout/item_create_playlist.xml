@@ -21,7 +21,7 @@
         android:scaleType="centerInside"
         android:src="@drawable/ic_add"
         android:contentDescription="@string/cd_create_playlist"
-        app:tint="?attr/colorPrimary"
+        app:tint="?attr/colorAccentContent"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
@@ -33,7 +33,7 @@
         android:layout_marginStart="10dp"
         android:text="@string/cd_create_playlist"
         android:textAppearance="?attr/textAppearanceTitleSmall"
-        android:textColor="?attr/colorPrimary"
+        android:textColor="?attr/colorAccentContent"
         android:maxLines="1"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"

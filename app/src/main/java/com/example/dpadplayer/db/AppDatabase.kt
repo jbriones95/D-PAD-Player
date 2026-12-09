@@ -89,6 +89,29 @@ interface PlaylistDao {
 
     @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId AND trackId = :trackId AND rowId IN (SELECT rowId FROM playlist_songs WHERE playlistId = :playlistId AND trackId = :trackId LIMIT 1)")
     suspend fun removeSongFromPlaylist(playlistId: Long, trackId: Long)
+
+    // ── Multi-step writes kept atomic so a crash can't leave a playlist half-written ──
+
+    @Transaction
+    suspend fun createPlaylistWithSongs(playlist: PlaylistEntity, songs: List<PlaylistSongEntity>): Long {
+        val id = insertPlaylist(playlist)
+        insertSongs(songs.map { it.copy(playlistId = id) })
+        return id
+    }
+
+    @Transaction
+    suspend fun replaceSongs(playlistId: Long, songs: List<PlaylistSongEntity>) {
+        clearPlaylist(playlistId)
+        insertSongs(songs.map { it.copy(playlistId = playlistId) })
+    }
+
+    @Transaction
+    suspend fun removeSongAndCompact(playlistId: Long, trackId: Long) {
+        removeSongFromPlaylist(playlistId, trackId)
+        val remaining = getSongsForPlaylistOnce(playlistId)
+        clearPlaylist(playlistId)
+        insertSongs(remaining.mapIndexed { i, s -> s.copy(rowId = 0, position = i) })
+    }
 }
 
 @Dao
