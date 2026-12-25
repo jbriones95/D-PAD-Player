@@ -9,6 +9,7 @@ import android.widget.ImageView
 import android.widget.PopupMenu
 import android.widget.TextView
 import com.bumptech.glide.Glide
+import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.example.dpadplayer.playback.Track
@@ -169,10 +170,15 @@ class TrackAdapter(
         holder.indicator.visibility = if (isActive) View.VISIBLE else View.INVISIBLE
 
         clickableItem?.announceRow(track.title, holder.artist.text)
-        if (isActive) {
-            clickableItem?.stateDescription = holder.itemView.context.getString(R.string.cd_now_playing_indicator)
-        } else {
-            clickableItem?.stateDescription = null
+        if (clickableItem != null) {
+            // ViewCompat falls back to AccessibilityNodeInfoCompat below API 30,
+            // where View.setStateDescription does not exist.
+            val stateDesc = if (isActive) {
+                holder.itemView.context.getString(R.string.cd_now_playing_indicator)
+            } else {
+                null
+            }
+            ViewCompat.setStateDescription(clickableItem, stateDesc)
         }
     }
 

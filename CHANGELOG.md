@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.8
+
+- Fixed a crash when opening songs, albums, or artists on devices running Android 10 or older.
+
 ## 0.9.7
 
 - Fixed shuffle playback crashes and next/previous controls getting stuck at the end of the queue.
